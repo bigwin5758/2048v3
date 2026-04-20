@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>2048-Base | Push Your Limits</title>
+    <script src="https://cdn.ethers.io/lib/ethers-5.7.2.umd.min.js"></script>
+    <style>
+        :root {
+            --base-blue: #0052FF;
+            --base-blue-light: #3975FF;
+            --base-blue-dark: #003DBB;
+            --base-bg: #0a1628;
+            --base-bg-card: #111d35;
+            --base-bg-cell: #1a2a4a;
+            --base-bg-empty: #0d1f3c;
+            --base-text: #ffffff;
+            --base-text-muted: #8899bb;
+            --tile-2: #1a3a6a;
+            --tile-4: #1e4480;
+            --tile-8: #2255a0;
+            --tile-16: #2866c0;
+            --tile-32: #3377dd;
+            --tile-64: #4488ee;
+            --tile-128: #5599ff;
+            --tile-256: #66aaff;
+            --tile-512: #77bbff;
+            --tile-1024: #88ccff;
+            --tile-2048: #0052FF;
+            --gold: #FFD700;
+            --green: #00C853;
+            --red: #FF1744;
+            --orange: #FF9100;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--base-bg);
+            color: var(--base-text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;            overflow-x: hidden;
+            background-image: 
+                radial-gradient(ellipse at 20% 50%, rgba(0,82,255,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 50%, rgba(0,82,255,0.05) 0%, transparent 50%);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            padding: 16px;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 20px 0 10px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--base-blue);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 900;
+            color: white;
+            box-shadow: 0 4px 20px rgba(0,82,255,0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .logo-icon::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, transparent 40%, rgba(255,255,255,0.15) 50%, transparent 60%);            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%) rotate(45deg); }
+            100% { transform: translateX(100%) rotate(45deg); }
+        }
+
+        .title {
+            font-size: 36px;
+            font-weight: 900;
+            background: linear-gradient(135deg, #fff 0%, var(--base-blue-light) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 13px;
+            color: var(--base-text-muted);
+            line-height: 1.5;
+            max-width: 400px;
+            margin: 8px auto;
+        }
+
+        .subtitle span {
+            color: var(--base-blue-light);
+            font-weight: 600;
+        }
+
+        /* Wallet & Mode Selection */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 16px 0;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .wallet-btn {
+            background: linear-gradient(135deg, var(--base-blue), var(--base-blue-light));
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;            white-space: nowrap;
+            box-shadow: 0 4px 15px rgba(0,82,255,0.3);
+        }
+
+        .wallet-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0,82,255,0.4);
+        }
+
+        .wallet-btn.connected {
+            background: linear-gradient(135deg, #1a3a2a, #1a4a3a);
+            border: 1px solid var(--green);
+        }
+
+        .wallet-address {
+            font-size: 12px;
+            color: var(--green);
+        }
+
+        .mode-selector {
+            display: flex;
+            gap: 8px;
+            flex: 1;
+            justify-content: flex-end;
+        }
+
+        .mode-btn {
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: 2px solid var(--base-blue);
+            background: transparent;
+            color: var(--base-text-muted);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .mode-btn.active {
+            background: var(--base-blue);
+            color: white;
+            border-color: var(--base-blue);
+            box-shadow: 0 4px 15px rgba(0,82,255,0.3);
+        }
+
+        .mode-btn.league-btn.active {
+            background: linear-gradient(135deg, var(--gold), var(--orange));
+            border-color: var(--gold);
+            box-shadow: 0 4px 15px rgba(255,215,0,0.3);
+            color: #000;        }
+
+        /* Score Panel */
+        .score-panel {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin: 16px 0;
+        }
+
+        .score-box {
+            flex: 1;
+            background: var(--base-bg-card);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            border: 1px solid rgba(0,82,255,0.15);
+        }
+
+        .score-label {
+            font-size: 11px;
+            color: var(--base-text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .score-value {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--base-blue-light);
+        }
+
+        .score-box.best .score-value {
+            color: var(--gold);
+        }
+
+        /* Game Board */
+        .game-container {
+            position: relative;
+            margin: 0 auto 16px;
+        }
+
+        .game-board {
+            background: var(--base-bg-card);
+            border-radius: 16px;
+            padding: 10px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;            aspect-ratio: 1;
+            border: 1px solid rgba(0,82,255,0.2);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+            touch-action: none;
+        }
+
+        .cell {
+            background: var(--base-bg-empty);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            font-weight: 800;
+            transition: all 0.15s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cell.pop {
+            animation: popIn 0.2s ease;
+        }
+
+        .cell.merge {
+            animation: mergeAnim 0.2s ease;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes mergeAnim {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .cell[data-value="2"] { background: var(--tile-2); color: #ccc; font-size: 30px; }
+        .cell[data-value="4"] { background: var(--tile-4); color: #ddd; font-size: 30px; }
+        .cell[data-value="8"] { background: var(--tile-8); color: #fff; font-size: 30px; }
+        .cell[data-value="16"] { background: var(--tile-16); color: #fff; font-size: 28px; }
+        .cell[data-value="32"] { background: var(--tile-32); color: #fff; font-size: 28px; }
+        .cell[data-value="64"] { background: var(--tile-64); color: #fff; font-size: 28px; }
+        .cell[data-value="128"] { background: var(--tile-128); color: #fff; font-size: 24px; box-shadow: 0 0 20px rgba(85,153,255,0.3); }
+        .cell[data-value="256"] { background: var(--tile-256); color: #fff; font-size: 24px; box-shadow: 0 0 20px rgba(102,170,255,0.3); }
+        .cell[data-value="512"] { background: var(--tile-512); color: #fff; font-size: 24px; box-shadow: 0 0 25px rgba(119,187,255,0.4); }
+        .cell[data-value="1024"] { background: var(--tile-1024); color: #fff; font-size: 20px; box-shadow: 0 0 25px rgba(136,204,255,0.4); }
+        .cell[data-value="2048"] { background: var(--tile-2048); color: #fff; font-size: 20px; box-shadow: 0 0 30px rgba(0,82,255,0.6); }        .cell[data-value="4096"] { background: var(--gold); color: #000; font-size: 20px; box-shadow: 0 0 30px rgba(255,215,0,0.5); }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin: 16px 0;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .ctrl-btn {
+            padding: 12px 24px;
+            border-radius: 12px;
+            border: none;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-new-game {
+            background: linear-gradient(135deg, var(--base-blue), var(--base-blue-light));
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,82,255,0.3);
+        }
+
+        .btn-new-game:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0,82,255,0.4);
+        }
+
+        .btn-leaderboard {
+            background: linear-gradient(135deg, var(--gold), var(--orange));
+            color: #000;
+            box-shadow: 0 4px 15px rgba(255,215,0,0.3);
+        }
+
+        .btn-leaderboard:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(255,215,0,0.4);
+        }
+
+        /* Move Counter */
+        .move-tracker {
+            text-align: center;
+            margin: 8px 0;
+            font-size: 13px;            color: var(--base-text-muted);
+        }
+
+        .move-tracker span {
+            color: var(--base-blue-light);
+            font-weight: 700;
+        }
+
+        .move-bar {
+            width: 100%;
+            height: 4px;
+            background: var(--base-bg-empty);
+            border-radius: 2px;
+            margin-top: 6px;
+            overflow: hidden;
+        }
+
+        .move-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--base-blue), var(--base-blue-light));
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+
+        .move-bar-fill.warning {
+            background: linear-gradient(90deg, var(--orange), var(--gold));
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--base-bg-card);            border-radius: 20px;
+            padding: 30px;
+            max-width: 420px;
+            width: 100%;
+            border: 1px solid rgba(0,82,255,0.2);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 24px;
+            background: linear-gradient(135deg, #fff, var(--base-blue-light));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .modal-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .modal-btn {
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+
+        .modal-btn.primary {
+            background: linear-gradient(135deg, var(--base-blue), var(--base-blue-light));
+            color: white;
+        }
+
+        .modal-btn.secondary {
+            background: rgba(255,255,255,0.1);
+            color: var(--base-text-muted);
+        }
+
+        .modal-btn.gold {
+            background: linear-gradient(135deg, var(--gold), var(--orange));            color: #000;
+        }
+
+        .modal-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .fee-info {
+            font-size: 11px;
+            color: var(--base-text-muted);
+            text-align: center;
+            margin-top: 6px;
+        }
+
+        /* Leaderboard */
+        .leaderboard-list {
+            list-style: none;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            align-items: center;
+            padding: 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            background: var(--base-bg);
+            border: 1px solid rgba(0,82,255,0.1);
+            transition: all 0.3s;
+        }
+
+        .leaderboard-item:hover {
+            border-color: rgba(0,82,255,0.3);
+        }
+
+        .lb-rank {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 14px;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+
+        .lb-rank.gold { background: linear-gradient(135deg, #FFD700, #FFA500); color: #000; }
+        .lb-rank.silver { background: linear-gradient(135deg, #C0C0C0, #A0A0A0); color: #000; }
+        .lb-rank.bronze { background: linear-gradient(135deg, #CD7F32, #A0522D); color: #fff; }        .lb-rank.normal { background: var(--base-bg-card); color: var(--base-text-muted); }
+
+        .lb-info { flex: 1; }
+        .lb-address {
+            font-size: 12px;
+            color: var(--base-blue-light);
+            font-family: monospace;
+        }
+        .lb-score {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--gold);
+        }
+        .lb-date {
+            font-size: 11px;
+            color: var(--base-text-muted);
+        }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            padding: 14px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s;
+            max-width: 350px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+
+        .toast.success {
+            background: linear-gradient(135deg, #1a4a2a, #1a5a3a);
+            border: 1px solid var(--green);
+            color: var(--green);
+        }
+
+        .toast.error {
+            background: linear-gradient(135deg, #4a1a1a, #5a1a1a);
+            border: 1px solid var(--red);
+            color: var(--red);
+        }
+        .toast.info {
+            background: linear-gradient(135deg, #1a2a4a, #1a3a6a);
+            border: 1px solid var(--base-blue);
+            color: var(--base-blue-light);
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+
+        /* Game Over Overlay */
+        .game-over-overlay {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(10,22,40,0.85);
+            backdrop-filter: blur(4px);
+            border-radius: 16px;
+            z-index: 10;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        .game-over-overlay.active {
+            display: flex;
+        }
+
+        .game-over-title {
+            font-size: 32px;
+            font-weight: 900;
+            color: var(--gold);
+        }
+
+        .game-over-score {
+            font-size: 48px;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--gold), var(--orange));
+            -webkit-background-clip: text;            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* League Mode Indicator */
+        .league-badge {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            background: linear-gradient(135deg, rgba(255,215,0,0.15), rgba(255,145,0,0.1));
+            border: 1px solid rgba(255,215,0,0.3);
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--gold);
+            margin: 8px auto;
+            width: fit-content;
+        }
+
+        .league-badge.active {
+            display: flex;
+        }
+
+        .league-badge .dot {
+            width: 6px;
+            height: 6px;
+            background: var(--gold);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Responsive */
+        @media (max-width: 400px) {
+            .title { font-size: 28px; }
+            .cell { font-size: 22px; }
+            .cell[data-value="128"],
+            .cell[data-value="256"],
+            .cell[data-value="512"] { font-size: 20px; }
+            .cell[data-value="1024"],
+            .cell[data-value="2048"],
+            .cell[data-value="4096"] { font-size: 16px; }
+            .score-value { font-size: 20px; }
+            .modal { padding: 20px; }
+        }
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--base-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--base-blue); border-radius: 3px; }
+
+        .tx-pending {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .keyboard-hint {
+            text-align: center;
+            font-size: 11px;
+            color: var(--base-text-muted);
+            margin: 4px 0;
+        }
+
+        @media (max-width: 768px) {
+            .keyboard-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Header -->
+    <div class="header">
+        <div class="logo">
+            <div class="logo-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="white"/>
+                    <path d="M2 17L12 22L22 17" stroke="white" stroke-width="2" fill="none"/>
+                    <path d="M2 12L12 17L22 12" stroke="white" stroke-width="2" fill="none"/>                </svg>
+            </div>
+            <span class="title">2048-Base</span>
+        </div>
+        <p class="subtitle">
+            Push your limits for <span>big reward</span>, every move makes a tx on Base chain. Let's <span>buidl on Base</span> 🚀
+        </p>
+    </div>
+
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <button class="wallet-btn" id="walletBtn" onclick="toggleWallet()">
+            🔗 Connect Wallet
+        </button>
+        <div class="mode-selector">
+            <button class="mode-btn active" id="trainingBtn" onclick="setMode('training')">🎮 Training</button>
+            <button class="mode-btn league-btn" id="leagueBtn" onclick="setMode('league')">⛓️ League</button>
+        </div>
+    </div>
+
+    <!-- League Badge -->
+    <div class="league-badge" id="leagueBadge">
+        <span class="dot"></span>
+        League Mode Active — On-Chain
+    </div>
+
+    <!-- Score Panel -->
+    <div class="score-panel">
+        <div class="score-box">
+            <div class="score-label">Score</div>
+            <div class="score-value" id="score">0</div>
+        </div>
+        <div class="score-box best">
+            <div class="score-label">Best</div>
+            <div class="score-value" id="bestScore">0</div>
+        </div>
+        <div class="score-box">
+            <div class="score-label">Moves</div>
+            <div class="score-value" id="moveCount">0</div>
+        </div>
+    </div>
+
+    <!-- Move Tracker (League) -->
+    <div class="move-tracker" id="moveTracker" style="display:none;">
+        Next on-chain checkpoint: <span id="movesToNext">5</span> moves
+        <div class="move-bar">
+            <div class="move-bar-fill" id="moveBarFill" style="width: 0%"></div>
+        </div>
+    </div>
+    <!-- Game Board -->
+    <div class="game-container">
+        <div class="game-board" id="gameBoard"></div>
+        <div class="game-over-overlay" id="gameOverOverlay">
+            <div class="game-over-title">Game Over!</div>
+            <div class="game-over-score" id="finalScore">0</div>
+            <div class="modal-actions" id="gameOverActions">
+                <button class="modal-btn gold" onclick="recordOnChain()" id="recordBtn">
+                    🏆 Record Score On-Chain (0.00002 ETH)
+                </button>
+                <button class="modal-btn primary" onclick="startNewGame()">
+                    🔄 New Game
+                </button>
+                <button class="modal-btn secondary" onclick="closeGameOver()">
+                    ✕ Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+        <button class="ctrl-btn btn-new-game" onclick="startNewGame()">🎮 New Game</button>
+        <button class="ctrl-btn btn-leaderboard" onclick="showLeaderboard()">🏆 Leaderboard</button>
+    </div>
+
+    <div class="keyboard-hint">
+        Use <b>Arrow Keys</b> or <b>Swipe</b> to play
+    </div>
+</div>
+
+<!-- Leaderboard Modal -->
+<div class="modal-overlay" id="leaderboardModal">
+    <div class="modal">
+        <h2>🏆 On-Chain Leaderboard</h2>
+        <p class="fee-info">Top scores recorded on Base network</p>
+        <ul class="leaderboard-list" id="leaderboardList">
+            <li style="text-align:center;color:var(--base-text-muted);padding:40px 0;">Loading...</li>
+        </ul>
+        <div class="modal-actions">
+            <button class="modal-btn secondary" onclick="closeLeaderboard()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ==================== CONFIG ====================const CONTRACT_ADDRESS = "0xD8D703aF0986cB3E40A579673e8967cF8E7f8E4E";
+const GAME_FEE = ethers.utils.parseEther("0.00002");
+const RECORD_FEE = ethers.utils.parseEther("0.00002");
+const CHECKPOINT_INTERVAL = 5;
+const BASE_CHAIN_ID = 8453; // Base Mainnet
+const BASE_SEPOLIA_CHAIN_ID = 84532;
+
+// ABI - Smart Contract Interface
+const CONTRACT_ABI = [
+    "function startGame() external payable",
+    "function recordScore(uint256 _score) external payable",
+    "function checkpointMove(uint256 _moveCount) external",
+    "function getLeaderboard(uint256 _limit) external view returns (tuple(address player, uint256 score, uint256 timestamp)[])",
+    "function getPlayerInfo(address _player) external view returns (uint256 bestScore, uint256 gamesPlayed, uint256 lastScore)",
+    "function gameFee() external view returns (uint256)",
+    "function recordFee() external view returns (uint256)",
+    "function totalPlayers() external view returns (uint256)",
+    "event GameStarted(address player, uint256 timestamp)",
+    "event ScoreRecorded(address player, uint256 score, uint256 timestamp)",
+    "event MoveCheckpoint(address player, uint256 moveCount)"
+];
+
+// ==================== STATE ====================
+let gameState = {
+    board: [],
+    score: 0,
+    bestScore: 0,
+    moves: 0,
+    mode: 'training',
+    gameOver: false,
+    walletConnected: false,
+    address: null,
+    provider: null,
+    signer: null,
+    contract: null,
+    isProcessing: false,
+    txHash: null
+};
+
+// Load best score from localStorage
+const savedBest = localStorage.getItem('2048base_best');
+if (savedBest) gameState.bestScore = parseInt(savedBest);
+
+// ==================== INIT ====================
+document.addEventListener('DOMContentLoaded', () => {
+    initBoard();
+    setupInput();
+});
+
+function initBoard() {    gameState.board = Array(4).fill(null).map(() => Array(4).fill(0));
+    gameState.score = 0;
+    gameState.moves = 0;
+    gameState.gameOver = false;
+    addRandomTile();
+    addRandomTile();
+    renderBoard();
+    updateScoreDisplay();
+    document.getElementById('gameOverOverlay').classList.remove('active');
+}
+
+// ==================== GAME LOGIC ====================
+function addRandomTile() {
+    const empty = [];
+    for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+            if (gameState.board[r][c] === 0) empty.push({r, c});
+        }
+    }
+    if (empty.length === 0) return;
+    const {r, c} = empty[Math.floor(Math.random() * empty.length)];
+    gameState.board[r][c] = Math.random() < 0.9 ? 2 : 4;
+    return {r, c};
+}
+
+function renderBoard(newTiles = []) {
+    const boardEl = document.getElementById('gameBoard');
+    boardEl.innerHTML = '';
+    for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            const val = gameState.board[r][c];
+            if (val > 0) {
+                cell.textContent = val;
+                cell.setAttribute('data-value', val);
+                if (newTiles.some(t => t.r === r && t.c === c && t.type === 'new')) {
+                    cell.classList.add('pop');
+                }
+                if (newTiles.some(t => t.r === r && t.c === c && t.type === 'merge')) {
+                    cell.classList.add('merge');
+                }
+            }
+            boardEl.appendChild(cell);
+        }
+    }
+}
+
+function move(direction) {
+    if (gameState.gameOver || gameState.isProcessing) return;
+    let moved = false;
+    const mergeTiles = [];
+    const newTiles = [];
+    let scoreGain = 0;
+
+    const board = gameState.board;
+
+    if (direction === 'left' || direction === 'right') {
+        for (let r = 0; r < 4; r++) {
+            let row = board[r].slice();
+            if (direction === 'right') row.reverse();
+
+            // Remove zeros
+            let filtered = row.filter(v => v !== 0);
+
+            // Merge
+            for (let i = 0; i < filtered.length - 1; i++) {
+                if (filtered[i] === filtered[i + 1]) {
+                    filtered[i] *= 2;
+                    scoreGain += filtered[i];
+                    // Find original column for merge tracking
+                    const origCol = direction === 'right' ? 3 - r : r;
+                    mergeTiles.push({r, c: direction === 'right' ? 3 - i : i});
+                    filtered.splice(i + 1, 1);
+                }
+            }
+
+            // Pad with zeros
+            while (filtered.length < 4) filtered.push(0);
+
+            if (direction === 'right') filtered.reverse();
+
+            // Check if changed
+            for (let c = 0; c < 4; c++) {
+                if (board[r][c] !== filtered[c]) moved = true;
+                board[r][c] = filtered[c];
+            }
+        }
+    } else {
+        for (let c = 0; c < 4; c++) {
+            let col = [board[0][c], board[1][c], board[2][c], board[3][c]];
+            if (direction === 'down') col.reverse();
+
+            let filtered = col.filter(v => v !== 0);
+
+            for (let i = 0; i < filtered.length - 1; i++) {
+                if (filtered[i] === filtered[i + 1]) {
+                    filtered[i] *= 2;
+                    scoreGain += filtered[i];                    filtered.splice(i + 1, 1);
+                }
+            }
+
+            while (filtered.length < 4) filtered.push(0);
+            if (direction === 'down') filtered.reverse();
+
+            for (let r = 0; r < 4; r++) {
+                if (board[r][c] !== filtered[r]) moved = true;
+                board[r][c] = filtered[r];
+            }
+        }
+    }
+
+    if (!moved) return;
+
+    // Add new tile
+    const newTile = addRandomTile();
+    if (newTile) newTiles.push({...newTile, type: 'new'});
+    mergeTiles.forEach(t => newTiles.push({...t, type: 'merge'}));
+
+    gameState.score += scoreGain;
+    gameState.moves++;
+
+    if (gameState.score > gameState.bestScore) {
+        gameState.bestScore = gameState.score;
+        localStorage.setItem('2048base_best', gameState.bestScore);
+    }
+
+    renderBoard(newTiles);
+    updateScoreDisplay();
+
+    // League mode: handle on-chain transactions
+    if (gameState.mode === 'league' && gameState.walletConnected) {
+        handleLeagueMove();
+    }
+
+    // Check game over
+    if (isGameOver()) {
+        gameState.gameOver = true;
+        setTimeout(() => showGameOver(), 300);
+    }
+}
+
+function isGameOver() {
+    const board = gameState.board;
+    for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+            if (board[r][c] === 0) return false;
+            if (c < 3 && board[r][c] === board[r][c + 1]) return false;            if (r < 3 && board[r][c] === board[r + 1][c]) return false;
+        }
+    }
+    return true;
+}
+
+// ==================== INPUT HANDLING ====================
+function setupInput() {
+    // Keyboard
+    document.addEventListener('keydown', (e) => {
+        const keyMap = {
+            'ArrowLeft': 'left',
+            'ArrowRight': 'right',
+            'ArrowUp': 'up',
+            'ArrowDown': 'down',
+            'a': 'left', 'd': 'right', 'w': 'up', 's': 'down'
+        };
+        if (keyMap[e.key]) {
+            e.preventDefault();
+            move(keyMap[e.key]);
+        }
+    });
+
+    // Touch / Swipe
+    const board = document.getElementById('gameBoard');
+    let startX, startY, endX, endY;
+
+    board.addEventListener('touchstart', (e) => {
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+    }, { passive: true });
+
+    board.addEventListener('touchend', (e) => {
+        if (!startX || !startY) return;
+        endX = e.changedTouches[0].clientX;
+        endY = e.changedTouches[0].clientY;
+        handleSwipe(startX, startY, endX, endY);
+    }, { passive: true });
+
+    // Mouse swipe for desktop
+    let mouseDown = false;
+    board.addEventListener('mousedown', (e) => {
+        mouseDown = true;
+        startX = e.clientX;
+        startY = e.clientY;
+    });
+    document.addEventListener('mouseup', (e) => {
+        if (!mouseDown) return;
+        mouseDown = false;
+        endX = e.clientX;        endY = e.clientY;
+        handleSwipe(startX, startY, endX, endY);
+    });
+}
+
+function handleSwipe(sx, sy, ex, ey) {
+    const dx = ex - sx;
+    const dy = ey - sy;
+    const absDx = Math.abs(dx);
+    const absDy = Math.abs(dy);
+
+    if (Math.max(absDx, absDy) < 20) return; // Too small
+
+    if (absDx > absDy) {
+        move(dx > 0 ? 'right' : 'left');
+    } else {
+        move(dy > 0 ? 'down' : 'up');
+    }
+}
+
+// ==================== UI UPDATES ====================
+function updateScoreDisplay() {
+    document.getElementById('score').textContent = gameState.score.toLocaleString();
+    document.getElementById('bestScore').textContent = gameState.bestScore.toLocaleString();
+    document.getElementById('moveCount').textContent = gameState.moves;
+
+    // Move tracker for league mode
+    if (gameState.mode === 'league') {
+        const movesInCycle = gameState.moves % CHECKPOINT_INTERVAL;
+        const movesToNext = CHECKPOINT_INTERVAL - movesInCycle;
+        document.getElementById('movesToNext').textContent = movesToNext;
+        const pct = (movesInCycle / CHECKPOINT_INTERVAL) * 100;
+        const bar = document.getElementById('moveBarFill');
+        bar.style.width = pct + '%';
+        if (movesToNext <= 2) {
+            bar.classList.add('warning');
+        } else {
+            bar.classList.remove('warning');
+        }
+    }
+}
+
+function showGameOver() {
+    const overlay = document.getElementById('gameOverOverlay');
+    document.getElementById('finalScore').textContent = gameState.score.toLocaleString();
+    overlay.classList.add('active');
+
+    // Show/hide record button based on mode
+    const recordBtn = document.getElementById('recordBtn');
+    if (gameState.mode === 'league' && gameState.walletConnected) {        recordBtn.style.display = 'block';
+    } else {
+        recordBtn.style.display = 'none';
+    }
+}
+
+function closeGameOver() {
+    document.getElementById('gameOverOverlay').classList.remove('active');
+}
+
+// ==================== MODE ====================
+function setMode(mode) {
+    gameState.mode = mode;
+    document.getElementById('trainingBtn').classList.toggle('active', mode === 'training');
+    document.getElementById('leagueBtn').classList.toggle('active', mode === 'league');
+    document.getElementById('leagueBadge').classList.toggle('active', mode === 'league');
+    document.getElementById('moveTracker').style.display = mode === 'league' ? 'block' : 'none';
+
+    if (mode === 'league' && !gameState.walletConnected) {
+        showToast('Please connect your wallet for League mode', 'info');
+    }
+
+    startNewGame();
+}
+
+// ==================== WALLET ====================
+async function toggleWallet() {
+    if (gameState.walletConnected) {
+        // Disconnect
+        gameState.walletConnected = false;
+        gameState.address = null;
+        gameState.provider = null;
+        gameState.signer = null;
+        gameState.contract = null;
+        updateWalletUI();
+        showToast('Wallet disconnected', 'info');
+        if (gameState.mode === 'league') setMode('training');
+        return;
+    }
+
+    if (typeof window.ethereum === 'undefined') {
+        showToast('Please install MetaMask or a Web3 wallet', 'error');
+        return;
+    }
+
+    try {
+        gameState.provider = new ethers.providers.Web3Provider(window.ethereum);
+        await window.ethereum.request({ method: 'eth_requestAccounts' });
+        gameState.signer = gameState.provider.getSigner();
+        gameState.address = await gameState.signer.getAddress();
+        // Check network
+        const network = await gameState.provider.getNetwork();
+        if (network.chainId !== BASE_CHAIN_ID && network.chainId !== BASE_SEPOLIA_CHAIN_ID) {
+            // Try to switch to Base
+            try {
+                await window.ethereum.request({
+                    method: 'wallet_switchEthereumChain',
+                    params: [{ chainId: '0x' + BASE_CHAIN_ID.toString(16) }],
+                });
+            } catch (switchError) {
+                showToast('Please switch to Base network', 'error');
+                return;
+            }
+        }
+
+        gameState.contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, gameState.signer);
+        gameState.walletConnected = true;
+
+        updateWalletUI();
+        showToast('Wallet connected! 🎉', 'success');
+
+        if (gameState.mode === 'league') {
+            document.getElementById('recordBtn').style.display = 'block';
+        }
+
+    } catch (err) {
+        console.error(err);
+        showToast('Failed to connect wallet', 'error');
+    }
+}
+
+function updateWalletUI() {
+    const btn = document.getElementById('walletBtn');
+    if (gameState.walletConnected) {
+        btn.classList.add('connected');
+        const short = gameState.address.slice(0, 6) + '...' + gameState.address.slice(-4);
+        btn.innerHTML = `✅ ${short}`;
+    } else {
+        btn.classList.remove('connected');
+        btn.innerHTML = '🔗 Connect Wallet';
+    }
+}
+
+// ==================== LEAGUE MODE ====================
+async function handleLeagueMove() {
+    // Every 5 moves, send checkpoint transaction
+    if (gameState.moves > 0 && gameState.moves % CHECKPOINT_INTERVAL === 0) {
+        await sendCheckpoint();
+    }}
+
+async function sendCheckpoint() {
+    if (!gameState.contract || gameState.isProcessing) return;
+    gameState.isProcessing = true;
+
+    try {
+        showToast(`🔄 Sending checkpoint (move ${gameState.moves})...`, 'info');
+
+        const tx = await gameState.contract.checkpointMove(gameState.moves, {
+            gasLimit: 100000
+        });
+
+        showToast('⏳ Waiting for confirmation...', 'info');
+        await tx.wait();
+
+        showToast(`✅ Checkpoint confirmed! Move ${gameState.moves} recorded`, 'success');
+    } catch (err) {
+        console.error('Checkpoint error:', err);
+        if (err.code === 4001) {
+            showToast('Transaction rejected', 'error');
+        } else {
+            showToast('Checkpoint failed: ' + (err.message || 'Unknown error'), 'error');
+        }
+    } finally {
+        gameState.isProcessing = false;
+    }
+}
+
+async function startNewGame() {
+    if (gameState.mode === 'league' && gameState.walletConnected) {
+        if (!await startGameOnChain()) return;
+    }
+
+    initBoard();
+    closeGameOver();
+    showToast('New game started! 🎮', 'success');
+}
+
+async function startGameOnChain() {
+    if (!gameState.contract) {
+        showToast('Contract not initialized', 'error');
+        return false;
+    }
+
+    gameState.isProcessing = true;
+
+    try {
+        showToast('🔄 Starting game on-chain... (Fee: 0.00002 ETH)', 'info');
+        const tx = await gameState.contract.startGame({
+            value: GAME_FEE,
+            gasLimit: 150000
+        });
+
+        showToast('⏳ Waiting for transaction confirmation...', 'info');
+        await tx.wait();
+
+        gameState.txHash = tx.hash;
+        showToast('✅ Game started on-chain! Good luck! 🚀', 'success');
+        return true;
+    } catch (err) {
+        console.error('Start game error:', err);
+        if (err.code === 4001) {
+            showToast('Transaction rejected by user', 'error');
+        } else if (err.code === 'INSUFFICIENT_FUNDS') {
+            showToast('Insufficient funds. Need 0.00002 ETH + gas', 'error');
+        } else {
+            showToast('Failed to start game: ' + (err.message || 'Unknown error'), 'error');
+        }
+        return false;
+    } finally {
+        gameState.isProcessing = false;
+    }
+}
+
+async function recordOnChain() {
+    if (!gameState.contract) {
+        showToast('Contract not initialized', 'error');
+        return;
+    }
+
+    gameState.isProcessing = true;
+    const btn = document.getElementById('recordBtn');
+    btn.innerHTML = '<span class="spinner"></span> Recording...';
+    btn.style.pointerEvents = 'none';
+
+    try {
+        showToast('🔄 Recording score on-chain... (Fee: 0.00002 ETH)', 'info');
+
+        const tx = await gameState.contract.recordScore(gameState.score, {
+            value: RECORD_FEE,
+            gasLimit: 200000
+        });
+
+        showToast('⏳ Waiting for confirmation...', 'info');
+        const receipt = await tx.wait();
+
+        gameState.txHash = tx.hash;
+        showToast(`✅ Score ${gameState.score.toLocaleString()} recorded on-chain! 🏆`, 'success');
+        closeGameOver();
+    } catch (err) {
+        console.error('Record score error:', err);
+        if (err.code === 4001) {
+            showToast('Transaction rejected', 'error');
+        } else {
+            showToast('Failed to record: ' + (err.message || 'Unknown error'), 'error');
+        }
+    } finally {
+        gameState.isProcessing = false;
+        btn.innerHTML = '🏆 Record Score On-Chain (0.00002 ETH)';
+        btn.style.pointerEvents = 'auto';
+    }
+}
+
+// ==================== LEADERBOARD ====================
+async function showLeaderboard() {
+    const modal = document.getElementById('leaderboardModal');
+    modal.classList.add('active');
+    const list = document.getElementById('leaderboardList');
+
+    // Try to fetch from contract first
+    if (gameState.contract) {
+        try {
+            const entries = await gameState.contract.getLeaderboard(20);
+            if (entries && entries.length > 0) {
+                renderLeaderboard(entries);
+                return;
+            }
+        } catch (err) {
+            console.log('Contract leaderboard fetch failed, using fallback');
+        }
+    }
+
+    // Fallback: demo data
+    const demoData = [
+        { player: '0x742d...8a3f', score: 20480, timestamp: Date.now() - 3600000 },
+        { player: '0x1a2b...3c4d', score: 16384, timestamp: Date.now() - 7200000 },
+        { player: '0x9e8f...7d6c', score: 12288, timestamp: Date.now() - 10800000 },
+        { player: '0x5a4b...3c2d', score: 8192, timestamp: Date.now() - 14400000 },
+        { player: '0x8f7e...6d5c', score: 6144, timestamp: Date.now() - 18000000 },
+        { player: '0x3c2b...1a0f', score: 4096, timestamp: Date.now() - 21600000 },
+        { player: '0x6d5c...4b3a', score: 2048, timestamp: Date.now() - 25200000 },
+        { player: '0x9f8e...7d6c', score: 1024, timestamp: Date.now() - 28800000 },
+    ];
+
+    list.innerHTML = demoData.map((entry, i) => createLeaderboardItem(entry, i + 1)).join('');
+}
+function renderLeaderboard(entries) {
+    const list = document.getElementById('leaderboardList');
+    if (entries.length === 0) {
+        list.innerHTML = '<li style="text-align:center;color:var(--base-text-muted);padding:40px 0;">No scores recorded yet. Be the first! 🏆</li>';
+        return;
+    }
+
+    list.innerHTML = entries.map((entry, i) => {
+        const shortAddr = entry.player.slice(0, 6) + '...' + entry.player.slice(-4);
+        const timeAgo = getTimeAgo(entry.timestamp);
+        return `
+            <li class="leaderboard-item">
+                <div class="lb-rank ${i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'normal'}">${i + 1}</div>
+                <div class="lb-info">
+                    <div class="lb-address">${shortAddr}</div>
+                    <div class="lb-date">${timeAgo}</div>
+                </div>
+                <div class="lb-score">${parseInt(entry.score).toLocaleString()}</div>
+            </li>
+        `;
+    }).join('');
+}
+
+function createLeaderboardItem(entry, rank) {
+    return `
+        <li class="leaderboard-item">
+            <div class="lb-rank ${rank === 1 ? 'gold' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : 'normal'}">${rank}</div>
+            <div class="lb-info">
+                <div class="lb-address">${entry.player}</div>
+                <div class="lb-date">${getTimeAgo(entry.timestamp)}</div>
+            </div>
+            <div class="lb-score">${entry.score.toLocaleString()}</div>
+        </li>
+    `;
+}
+
+function getTimeAgo(timestamp) {
+    const seconds = Math.floor((Date.now() - parseInt(timestamp)) / 1000);
+    if (seconds < 60) return 'Just now';
+    if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+    if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+    return Math.floor(seconds / 86400) + 'd ago';
+}
+
+function closeLeaderboard() {
+    document.getElementById('leaderboardModal').classList.remove('active');
+}
+
+// Close modal on overlay click
+document.getElementById('leaderboardModal').addEventListener('click', (e) => {    if (e.target.id === 'leaderboardModal') closeLeaderboard();
+});
+
+// ==================== TOAST ====================
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+
+// ==================== WALLET EVENTS ====================
+if (typeof window.ethereum !== 'undefined') {
+    window.ethereum.on('accountsChanged', (accounts) => {
+        if (accounts.length === 0) {
+            gameState.walletConnected = false;
+            gameState.address = null;
+            gameState.signer = null;
+            gameState.contract = null;
+            updateWalletUI();
+            if (gameState.mode === 'league') setMode('training');
+        } else {
+            gameState.address = accounts[0];
+            updateWalletUI();
+        }
+    });
+
+    window.ethereum.on('chainChanged', (chainId) => {
+        const chainIdNum = parseInt(chainId, 16);
+        if (chainIdNum !== BASE_CHAIN_ID && chainIdNum !== BASE_SEPOLIA_CHAIN_ID) {
+            showToast('Please switch to Base network', 'error');
+        } else {
+            // Reinitialize provider
+            gameState.provider = new ethers.providers.Web3Provider(window.ethereum);
+            gameState.signer = gameState.provider.getSigner();
+            gameState.contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, gameState.signer);
+            showToast('Network switched to Base ✅', 'success');
+        }
+    });
+}
+</script>
+
+</body>
+</html>
